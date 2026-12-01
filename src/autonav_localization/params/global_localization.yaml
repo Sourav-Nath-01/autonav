@@ -1,0 +1,87 @@
+# Overrides for global localization (the "kidnapped robot" case), where MCL starts with no
+# idea where the robot is and seeds particles uniformly over all free space.
+#
+# Why a separate file: the warehouse rack layout is almost symmetric under a 180-degree
+# rotation about (5.0, 5.2) -- rack_a maps onto rack_c and rack_b1 onto rack_b2 -- so the
+# posterior is genuinely multi-modal until the robot sees enough asymmetric structure (the
+# pillar, the pallets, the partition, or an end wall). With the 3000-particle ceiling used
+# for pose tracking, the cloud ran out of resolution and never converged (seed 42). At
+# 25000 it converges within about 2 s of motion and then tracks as well as a known start.
+#
+# Measured on the 10-waypoint route, sampled at 10 Hz (see docs/localization.md):
+#   whole run, including the uniform prior : 62.9 cm RMSE
+#   from t = 2 s, after the first update   :  2.2 cm RMSE / 0.23 deg
+#
+# Usage: the launch file selects this file automatically.
+#   ros2 launch autonav_localization localization.launch.py global_localization:=true
+
+map_server:
+  ros__parameters:
+    use_sim_time: true
+    frame_id: map
+
+# Identical to localization.yaml: the EKF does not care how MCL was seeded.
+ekf_localization:
+  ros__parameters:
+    use_sim_time: true
+    odom_frame: odom
+    base_frame: base_footprint
+    publish_tf: true
+    publish_rate: 50.0
+    process_noise: [1.0e-4, 1.0e-4, 1.0e-4, 0.5, 1.0]
+    outlier_rejection: true
+    wheel_linear_variance: 4.0e-4
+    wheel_angular_variance: 2.0e-2
+    gyro_variance: 4.0e-6
+    use_imu_yaw: false
+    imu_yaw_variance: 1.0e-2
+    use_message_covariance: false
+    initial_pose: [0.0, 0.0, 0.0]
+
+mcl:
+  ros__parameters:
+    use_sim_time: true
+    global_frame: map
+    odom_frame: odom
+    base_frame: base_footprint
+
+    # The two settings that actually matter here. KLD-sampling collapses the count back
+    # towards min_particles once the posterior is unimodal, so the 25000 ceiling is paid
+    # for only during the ambiguous opening seconds.
+    min_particles: 2000
+    max_particles: 25000
+
+    kld_err: 0.05
+    kld_z: 2.326
+    kld_bin_xy: 0.5
+    kld_bin_theta: 0.1745
+
+    alpha1: 0.1
+    alpha2: 0.1
+    alpha3: 0.2
+    alpha4: 0.1
+
+    sigma_hit: 0.2
+    z_hit: 0.95
+    z_rand: 0.05
+    max_obstacle_distance: 2.0
+    max_beams: 60
+    likelihood_exponent: 1.0
+
+    resample_threshold: 0.5
+    alpha_slow: 0.001
+    alpha_fast: 0.1
+    seed: 42
+
+    # Update twice as often as pose tracking: while the posterior is multi-modal, every
+    # scan carries information that discriminates between the surviving hypotheses.
+    update_min_d: 0.1
+    update_min_a: 0.1
+
+    transform_tolerance: 0.2
+    tf_publish_rate: 20.0
+
+    set_initial_pose: false   # the launch file also forces this when global_localization:=true
+    initial_pose: [1.0, 1.0, 0.0]
+    initial_pose_std_xy: 0.25
+    initial_pose_std_theta: 0.1

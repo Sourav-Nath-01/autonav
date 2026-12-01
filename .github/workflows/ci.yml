@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    name: autonav_core (C++ unit tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libeigen3-dev libgtest-dev cmake g++
+
+      - name: Configure
+        run: cmake -S src/autonav_core -B build -DCMAKE_BUILD_TYPE=Release -DAUTONAV_BUILD_BENCHMARKS=ON
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Particle filter benchmark (5 seeds)
+        run: ./build/pf_benchmark 5
+
+  ros:
+    name: ROS 2 packages (colcon build + test)
+    runs-on: ubuntu-24.04
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src_checkout
+
+      - name: Lay out a colcon workspace
+        shell: bash
+        run: |
+          mkdir -p ws
+          cp -r src_checkout/src ws/src
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths ws/src --ignore-src -y
+
+      - name: Check the committed world and map match their generator
+        shell: bash
+        run: |
+          # generate_world.py is the single source of truth for both the Gazebo world and
+          # the occupancy map. Regenerate into a scratch directory and diff: if they drift
+          # apart, localization is matching scans against a map of a different building.
+          python3 src_checkout/src/autonav_description/scripts/generate_world.py --out /tmp/regen
+          diff -r /tmp/regen/worlds src_checkout/src/autonav_description/worlds
+          diff -r /tmp/regen/maps   src_checkout/src/autonav_description/maps
+
+      - name: Build
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ws
+          colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
+
+      - name: Test
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ws
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose
+
