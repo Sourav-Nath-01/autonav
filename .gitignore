@@ -1,0 +1,17 @@
+# colcon / CMake
+build/
+install/
+log/
+.deps/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+
+# Results produced by benchmark scripts
+results/raw/
