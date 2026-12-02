@@ -16,10 +16,11 @@ so the maths can be tested in milliseconds without a simulator and reused on any
 | Global planning | Cost-aware **A\*** on the Nav2 costmap: octile heuristic, no corner cutting, collision-checked smoothing | [docs/astar_planner.md](docs/astar_planner.md) |
 | Path tracking | **Pure Pursuit** with adaptive lookahead, curvature/approach speed regulation, rotate-in-place | [docs/pure_pursuit.md](docs/pure_pursuit.md) |
 | ROS 2 integration | EKF / MCL / map-server **nodes**, TF ownership, measured accuracy against Gazebo ground truth | [docs/localization.md](docs/localization.md) |
+| Autonomous navigation | A\* and Pure Pursuit as **Nav2 plugins**, costmap conventions, one-command bringup, goal-tour benchmark | [docs/navigation.md](docs/navigation.md) |
 
 ## Results so far
 
-**86 tests** (81 GoogleTest + 5 pytest), including closed-loop and end-to-end scenarios, for example:
+**119 tests** (101 GoogleTest + 18 pytest), including closed-loop and end-to-end scenarios, for example:
 - the EKF holds heading error < 0.05 rad where wheel-only dead reckoning drifts > 0.4 rad (miscalibrated wheel base);
 - A\* path costs match a reference Dijkstra to 1e-6 on 20 random costmaps (proves optimality);
 - Pure Pursuit tracks an S-curve in closed loop with < 10 cm cross-track error.
@@ -56,6 +57,23 @@ an EKF categorically lacks — recovering an absolute pose with no initial guess
 the particle-count requirement forced by the map's 180° symmetry, is in
 [docs/localization.md](docs/localization.md#measured-results).
 
+Full-stack autonomous navigation, our A\* and Pure Pursuit driving through Nav2 over a five-goal tour
+of the rack aisles (`measure_navigation.py`, scored against ground truth):
+
+| Goal | Reached | Final error | Time | Plan | Drove | Cross-track RMSE | Min clearance |
+|---|---|---|---|---|---|---|---|
+| (9.5, 1.0) | yes | 0.279 m | 18.9 s | 8.51 m | 8.22 m | 1.2 cm | 0.93 m |
+| (12.5, 4.0) | yes | 0.044 m | 15.6 s | 4.86 m | 4.72 m | 3.0 cm | 0.53 m |
+| (1.2, 6.4) | yes | 0.234 m | 32.8 s | 12.17 m | 11.83 m | 2.1 cm | 0.55 m |
+| (6.0, 6.4) | yes | 0.275 m | 13.0 s | 4.55 m | 4.34 m | 1.4 cm | 0.74 m |
+| (1.0, 1.0) | yes | 0.227 m | 24.5 s | 9.13 m | 8.79 m | 3.3 cm | 0.50 m |
+
+**5 of 5 goals reached**, 39.2 m planned and 37.9 m driven, **2.2 cm cross-track RMSE** (worst single
+excursion 10.5 cm) and 0.50 m minimum obstacle clearance. Every goal was solved on the first plan: no
+goal nudging, no recovery behaviours, no aborts. The ~21 cm mean *final* error is the configured
+`xy_goal_tolerance` of 0.25 m showing up, not tracking error — see
+[docs/navigation.md](docs/navigation.md#reading-the-final-error-column-honestly).
+
 ## Architecture
 
 ```mermaid
@@ -80,8 +98,8 @@ flowchart LR
 | `autonav_core` | ROS-independent algorithms, unit tests, benchmark | ✅ done |
 | `autonav_description` | URDF diff-drive robot (360° LiDAR, IMU, wheel odometry with a configurable calibration error, ground-truth pose), warehouse world and matching map generated from one source file | ✅ done |
 | `autonav_localization` | EKF, MCL and map-server ROS 2 nodes (`tf2`, parameters, RViz particle cloud) + the ground-truth accuracy benchmark | ✅ done |
-| `autonav_nav2_plugins` | A\* (`nav2_core::GlobalPlanner`) and Pure Pursuit (`nav2_core::Controller`) | 🔜 next |
-| `autonav_bringup` | Launch files, Nav2 params, maps, `launch_testing` integration test | 🔜 |
+| `autonav_nav2_plugins` | A\* (`nav2_core::GlobalPlanner`) and Pure Pursuit (`nav2_core::Controller`), exported through pluginlib, with tests that assert our grid conventions match `nav2_costmap_2d` cell for cell | ✅ done |
+| `autonav_bringup` | One-command launch of sim + localization + Nav2, Nav2 parameters, RViz config, the goal-tour benchmark and static config tests | ✅ done |
 
 ## Build and test
 
@@ -114,6 +132,16 @@ ros2 launch autonav_localization localization.launch.py global_localization:=tru
 ros2 run autonav_localization measure_localization.py --ros-args -p use_sim_time:=true
 ```
 
+### Navigating autonomously
+
+```bash
+ros2 launch autonav_bringup autonav.launch.py             # sim + localization + Nav2, headless
+ros2 launch autonav_bringup autonav.launch.py rviz:=true  # add RViz to send goals by hand
+ros2 run autonav_bringup measure_navigation.py --ros-args -p use_sim_time:=true
+```
+
+Then click **2D Goal Pose** in RViz, or let the benchmark drive the five-goal tour.
+
 `run_sim.sh` exists because the Gazebo GUI plus an editor overcommits a 5.7 GB laptop: it refuses to
 start when RAM is short and marks the simulation, not your editor, as the kernel's first OOM victim.
 
@@ -129,6 +157,8 @@ src/autonav_core/
   benchmarks/             Monte Carlo benchmark
 src/autonav_description/  URDF robot, warehouse world + matching map, sim launch
 src/autonav_localization/ EKF / MCL / map-server nodes, params, accuracy benchmark
+src/autonav_nav2_plugins/ A* and Pure Pursuit as Nav2 plugins (+ costmap-agreement tests)
+src/autonav_bringup/      full-stack launch, Nav2 params, RViz config, navigation benchmark
 docs/                     maths, design decisions and limitations per algorithm
 scripts/                  environment setup and the RAM-safe simulation launcher
 ```

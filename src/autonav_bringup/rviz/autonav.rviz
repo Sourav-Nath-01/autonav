@@ -1,0 +1,130 @@
+# RViz layout for the full stack. Extends autonav_description/rviz/sim.rviz with the
+# localization and navigation displays: the map, the MCL particle cloud, our A* global plan
+# and the Pure Pursuit lookahead point.
+#
+# Fixed Frame is `map`, so a missing map -> odom transform shows up immediately as the whole
+# scene refusing to render -- which is the fastest way to notice MCL has not started.
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+      Color Scheme: map
+      Alpha: 0.7
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Topic:
+        Value: /robot_description
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: false
+      Show Names: false
+      Marker Scale: 0.3
+    - Class: rviz_default_plugins/LaserScan
+      Name: LaserScan
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+      Size (m): 0.04
+      Style: Points
+      Color Transformer: FlatColor
+      Color: 255; 40; 40
+    # The particle cloud collapsing to a tight clump is what convergence looks like.
+    - Class: rviz_default_plugins/PoseArray
+      Name: MCL particles
+      Enabled: true
+      Topic:
+        Value: /particle_cloud
+      Shape: Arrow (Flat)
+      Arrow Length: 0.12
+      Color: 0; 200; 255
+      Alpha: 0.5
+    - Class: rviz_default_plugins/PoseWithCovariance
+      Name: MCL pose
+      Enabled: true
+      Topic:
+        Value: /amcl_pose
+      Covariance:
+        Value: true
+        Position:
+          Alpha: 0.3
+          Color: 255; 220; 0
+      Color: 255; 220; 0
+      Shape: Arrow
+    # Our A* output, in green.
+    - Class: rviz_default_plugins/Path
+      Name: Global plan (A*)
+      Enabled: true
+      Topic:
+        Value: /plan
+      Color: 40; 230; 100
+      Line Style: Lines
+      Alpha: 1
+    # What Pure Pursuit is actually tracking right now, in the robot's own frame.
+    - Class: rviz_default_plugins/Path
+      Name: Local plan
+      Enabled: true
+      Topic:
+        Value: /local_plan
+      Color: 255; 130; 0
+      Line Style: Lines
+    - Class: rviz_default_plugins/PointStamped
+      Name: Lookahead point
+      Enabled: true
+      Topic:
+        Value: /lookahead_point
+      Color: 255; 255; 255
+      Radius: 0.07
+    - Class: rviz_default_plugins/Map
+      Name: Global costmap
+      Enabled: false
+      Topic:
+        Value: /global_costmap/costmap
+        Durability Policy: Transient Local
+      Color Scheme: costmap
+      Alpha: 0.5
+    - Class: rviz_default_plugins/Map
+      Name: Local costmap
+      Enabled: false
+      Topic:
+        Value: /local_costmap/costmap
+        Durability Policy: Transient Local
+      Color Scheme: costmap
+      Alpha: 0.6
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 48; 48; 48
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 55
+      X: 7
+      Y: 5
+Window Geometry:
+  Width: 1200
+  Height: 800
