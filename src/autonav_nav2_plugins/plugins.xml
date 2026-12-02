@@ -1,0 +1,20 @@
+<library path="autonav_nav2_plugins">
+  <class name="autonav_nav2_plugins/AStarGlobalPlanner"
+         type="autonav_nav2_plugins::AStarGlobalPlanner"
+         base_class_type="nav2_core::GlobalPlanner">
+    <description>
+      Cost-aware A* global planner on the Nav2 costmap: octile heuristic, no corner cutting,
+      configurable obstacle-clearance weighting and collision-checked gradient smoothing.
+      Backed by autonav::AStarPlanner.
+    </description>
+  </class>
+
+  <class name="autonav_nav2_plugins/PurePursuitController"
+         type="autonav_nav2_plugins::PurePursuitController"
+         base_class_type="nav2_core::Controller">
+    <description>
+      Pure Pursuit path tracking with adaptive lookahead, curvature and approach speed
+      regulation and rotate-in-place recovery. Backed by autonav::PurePursuit.
+    </description>
+  </class>
+</library>
